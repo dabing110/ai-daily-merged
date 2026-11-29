@@ -315,6 +315,16 @@ lite 脚本（`follow-builders-lite`）已内置三级通道兜底：官方 raw 
 - 上游健康度探测：`curl -s "https://api.github.com/repos/zarazhangrui/follow-builders/commits?per_page=3"`，每天约 06:30Z 有一条 `chore: update feeds`。当日 06:30Z 之前取到的是上一期，属正常。
 - 仅当三级通道全挂时才按旧规则探活 + 带 `FOLLOW_BUILDERS_RAW_BASE` 重跑一次；仍 0 就省略 Builder/播客板块并在汇报注明，不阻塞出报。
 
+### AIHOT 返回 406 / 0 条
+
+`https://aihot.news/feed.xml` 只接受压缩传输，请求不带 `Accept-Encoding` 会返回
+`406 Compression required`，表现为该源静默丢失（`status=partial`、`errors` 里有 406）。
+脚本 `http_get()` 已对 AIHOT 请求加 `Accept-Encoding: gzip` 并自动 `gzip.decompress`，
+正常出报无需额外操作。若自行改用其他 HTTP 客户端调用，记得同样带压缩头。
+
+诊断：不带压缩头 `curl https://aihot.news/feed.xml` 得到 406 + `compression-required` 提示体；
+带 `--compressed` 则 200 拿到 50 条。
+
 ### AIHOT 条目太少
 
 默认 `--window-hours 28` 有时只捞到几条。内容偏少时放宽到 48 小时补抓（只取 aihot 部分，与首轮合并去重）：
