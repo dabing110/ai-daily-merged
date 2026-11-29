@@ -51,10 +51,16 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 
 
 # ---------------------------------------------------------------- helpers
-def http_get(url: str, timeout: int = 25) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+def http_get(url: str, timeout: int = 25, compressed: bool = False) -> str:
+    headers = {"User-Agent": UA, "Accept": "*/*"}
+    if compressed:  # AIHOT 只接受压缩传输，不带头会返回 406 Compression required
+        headers["Accept-Encoding"] = "gzip"
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = resp.read()
+        if "gzip" in (resp.headers.get("Content-Encoding") or "").lower():
+            import gzip
+            data = gzip.decompress(data)
         enc = resp.headers.get_content_charset() or "utf-8"
         return data.decode(enc, errors="replace")
 
@@ -207,7 +213,7 @@ def parse_aihot(xml_text: str, cutoff: datetime) -> dict:
 
 def fetch_aihot(target: datetime, window_hours: int, timeout: int) -> dict:
     try:
-        xml_text = http_get(AIHOT_FEED, timeout)
+        xml_text = http_get(AIHOT_FEED, timeout, compressed=True)
     except Exception as e:  # noqa: BLE001
         return {"error": f"{AIHOT_FEED} -> {e}", "items": []}
     cutoff = target - timedelta(hours=window_hours)
