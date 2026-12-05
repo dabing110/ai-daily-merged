@@ -277,6 +277,28 @@ python scripts/yanxu_publish.py --md "<日报MD>" --cover "<封面PNG>" \
 - **幂等**：`--pending` 文件 `status=done` 时自动跳过；同日重跑会让草稿箱多一份（多数服务无删除接口），非必要不重跑。
 - token 存 `~/.yanxu/`（`YANXU_HOME` 可改），授权客户端有效期一般为 30 天，到期重新授权一次；日常 refresh_token 自动续期。
 
+### 兜底：curl 直连宿主注入的 MCP 配置（方案 B，2026-12-05 新增）
+
+某些 AI Agent 平台会在环境变量 `CODEBUDDY_MCP_CONFIG` 里注入可用的 MCP server 配置
+（`mcpServers.<server>.url` + `headers`，平台托管凭据）。若会话内工具未注册，可先用
+`scripts/mcp_direct_publish.py` 以 curl 走 streamable-http 直接建稿；凭据仅在内存中
+使用、不落盘，也不依赖本机 OAuth token 刷新端点：
+
+```bash
+python scripts/mcp_direct_publish.py --probe   # 握手 + 列账号/主题，不建稿
+python scripts/mcp_direct_publish.py --article article_YYYY-MM-DD.json \
+  --cover <封面PNG> --account-id <你的公众号ID> --theme-id neon \
+  --pending 待建稿_YYYY-MM-DD.json --archive article_YYYY-MM-DD.json
+```
+
+- 脚本完成 `initialize → notifications/initialized → get_upload_channel → create_article → publish_article`，
+  封面必须上传成公网直链（`https://…/static/cover/…`）才会建稿；`intro` 从 article JSON 原样带出。
+- **幂等**：`--pending` 的 `status=done` 直接跳过（多数服务无草稿删除接口，严禁同日重建）；成功后自动回填
+  id 与 cover_url 并写 `--archive` 留档。
+- 退出码 `3` 且提示 `CODEBUDDY_MCP_CONFIG` = 无平台凭据 → 此时才降级写 pending JSON 等人工补跑。
+- 只推**草稿箱**，脚本内没有任何群发能力；群发永远由用户在公众号后台人工点击。
+- `--server` 可指定配置里的 server key（默认 `yanxu`），`--cover-url` 可复用已上传直链。
+
 ## 每日人工审核流程（推荐）
 
 1. 自动化产出：Markdown 日报 + 封面 PNG（写入库目录 + 工作区备份）+ 建稿 + **推送公众号草稿箱**。
