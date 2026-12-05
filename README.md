@@ -118,6 +118,25 @@ python scripts/yanxu_publish.py --md "AI日报/YYYY-MM-DD.md" --cover cover.png 
 - **安全**：token 存本地 `~/.yanxu/`（可用 `YANXU_HOME` 改），已在 `.gitignore` 排除；仓库不含任何账号 ID 与凭据，账号通过参数或环境变量传入。
 - 服务地址默认指向示例服务，可用 `YANXU_ISSUER` 换成任意实现了同名 MCP 工具的服务。
 
+### 无头环境下的直连通道（方案 B：宿主注入的 MCP 配置）
+
+如果运行环境是 AI Agent 平台，且把 MCP 配置注入到环境变量 `CODEBUDDY_MCP_CONFIG`
+（`mcpServers.<server>.url` + `headers`），可以完全不碰本机 OAuth：用 curl 走
+streamable-http 协议直连，凭据只在内存里流转，不写盘。
+
+```bash
+python scripts/mcp_direct_publish.py --probe    # 先探活（握手 + 列账号/主题）
+python scripts/mcp_direct_publish.py \
+  --article article.json --cover cover.png \
+  --account-id "<你的公众号ID>" --theme-id neon \
+  --pending 待建稿.json
+```
+
+- 一条命令完成：上传封面取公网直链 → `create_article` → `publish_article`（仅草稿箱）。
+- `--pending` 里 `status=done` 时自动跳过；成功后回填 id / cover_url。
+- 没有注入配置时退出码为 `3`，此时按原来的降级方式写 pending 文件等人工补跑。
+- `--server` 指定配置里的 MCP server key（默认 `yanxu`）；仓库不含任何账号 ID 或凭据。
+
 ## 自动化
 
 配合 cron / Windows 任务计划 / AI Agent 平台定时执行，建议时间在三个源当日更新之后。
