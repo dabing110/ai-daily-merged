@@ -331,6 +331,7 @@ curl -s --max-time 25 "https://hex2077.dev/zh-CN/docs/" | \
 
 lite 脚本（`follow-builders-lite`）已内置三级通道兜底：官方 raw → gh.idayer.com 镜像 → **GitHub Contents API**。判定与处置：
 
+- **digest 输出结构（2026-12-25 修正）**：`sources.followBuilders` 里 builder 数组在 `x` 键下（lite 原始键名），本脚本已补 `builders` 别名（与 `x` 同内容）与扁平化 `tweets` 列表（每条带 `builder`/`handle` 归属字段）。消费方按直觉读 `builders` / `tweets` 键即可命中，不要再逐层下钻 `x[i].tweets`。
 - 官方 `raw.githubusercontent.com` 在部分沙箱代理下连接重置（`WinError 10054`），属常态，无需处理。
 - 镜像 `gh.idayer.com` 若返回 Cloudflare **error 1027 / HTTP 429**，是防火墙规则拦截当前出口 IP，**重试与等待均无效**（2026-11-20/21 连续证实）。
 - 兜底 `https://api.github.com/repos/zarazhangrui/follow-builders/contents` 通常在沙箱白名单内，用 `Accept: application/vnd.github.raw+json` 取文件原文；未认证配额 60 次/小时，每期仅用 3 次。
