@@ -297,6 +297,16 @@ def main() -> int:
     for it in aihot_data.get("items", []):
         it.pop("_pub", None)
 
+    # follow-builders 输出结构归一化：lite 脚本用 `x` 存放 builder 列表，
+    # 消费方常按直觉读 `builders`/`tweets` 键而落空（2026-12-25 实证）。
+    # 这里补两个别名键：builders=x 的同内容；tweets 为跨 builder 扁平化推文列表。
+    fb_builders = fb_data.get("x", [])
+    fb_tweets = [
+        {"builder": b.get("name"), "handle": b.get("handle"), **t}
+        for b in fb_builders
+        for t in b.get("tweets", [])
+    ]
+
     result = {
         "status": "ok" if not errors else "partial",
         "generatedAt": datetime.now(CST).isoformat(),
@@ -309,7 +319,9 @@ def main() -> int:
             "followBuilders": {
                 "stats": fb_data.get("stats"),
                 "upstream": fb_data.get("upstream"),
-                "x": fb_data.get("x", []),
+                "x": fb_builders,
+                "builders": fb_builders,  # 别名：与 x 同内容，消费方按直觉读此键
+                "tweets": fb_tweets,  # 扁平化推文（含 builder 归属），避免逐层下钻
                 "podcasts": fb_data.get("podcasts", []),
                 "blogs": fb_data.get("blogs", []),
                 "error": fb_data.get("error"),
@@ -320,6 +332,7 @@ def main() -> int:
             "三源交叉去重：同一事件出现在多个来源时合并为一条，标注多来源。",
             "侧重 AI Coding / 具身智能 / 端侧 AI，但不要遗漏重大行业事件。",
             "每条保留原始链接；不确定的信息明确标注。",
+            "followBuilders.builder 与 followBuilders.x 同内容（builder 数组），followBuilders.tweets 为扁平化推文列表（含 builder/handle 归属字段）。",
         ],
     }
 
